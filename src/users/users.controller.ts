@@ -1,5 +1,5 @@
-import { Controller, Get, Param, Post, Body, Delete, Put } from '@nestjs/common';
-import { CreateUserDto, UpdateUserDto } from './user.dto';
+import { Controller, Get, Param, Post, Body, Delete, Put, ParseIntPipe } from '@nestjs/common';
+import { CreateUserDto, UpdateUserDto } from './dtos/user.dto';
 import { UsersService } from './users.service';
 
 @Controller('users')
@@ -12,8 +12,18 @@ export class UsersController {
   }
 
   @Get(':id')
-  findUser(@Param('id') id: string) {
+  findUser(@Param('id', ParseIntPipe) id: number) {
     return this.usersService.getUserById(id);
+  }
+
+  @Get(':id/profile')
+  findUserProfile(@Param('id', ParseIntPipe) id: number) {
+    return this.usersService.getUserProfile(id);
+  }
+
+  @Get(':id/posts')
+  findUserPosts(@Param('id', ParseIntPipe) id: number) {
+    return this.usersService.getUserPosts(id);
   }
 
   @Post()
@@ -22,12 +32,12 @@ export class UsersController {
   }
 
   @Delete(':id')
-  deleteUser(@Param('id') id: string) {
+  deleteUser(@Param('id') id: number) {
     return this.usersService.delete(id);
   }
 
   @Put(':id')
-  updateUser(@Param('id') id: string, @Body() changes: UpdateUserDto) {
+  updateUser(@Param('id') id: number, @Body() changes: UpdateUserDto) {
     return this.usersService.update(id, changes);
   }
 }

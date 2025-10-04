@@ -1,71 +1,91 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
-import { User } from './user.model';
-import { CreateUserDto, UpdateUserDto } from './user.dto';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { User } from './entities/user.entity';
+import { CreateUserDto, UpdateUserDto } from './dtos/user.dto';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 
 @Injectable()
 export class UsersService {
-  private users: User[] = [
-    {
-      id: '1',
-      name: 'Mariana Lopez',
-      email: 'mariana.lopez@example.com',
-    },
-    {
-      id: '2',
-      name: 'Juan Perez',
-      email: 'juan.perez@example.com',
-    },
-    {
-      id: '3',
-      name: 'Nicolas Lopez',
-      email: 'nicolas.lopez@example.com',
-    },
-  ];
+  constructor(
+    @InjectRepository(User)
+    private usersRepository: Repository<User>,
+  ) {}
 
-  findAll() {
-    return this.users;
+  async findAll() {
+    const users = await this.usersRepository.find({ relations: { profile: true } });
+    return users;
   }
 
-  getUserById(id: string) {
-    const position = this.findOne(id);
-    const user = this.users[position];
-    if (user.id === '1') {
+  async getUserById(id: number) {
+    const user = await this.usersRepository.findOneBy({ id: Number(id) });
+    if (!user) {
+      throw new NotFoundException(`User with id ${id} not found`);
+    }
+    if (user.id === 1) {
       throw new ForbiddenException('You are not allowed to access this user');
     }
     return user;
   }
-
-  create(body: CreateUserDto) {
-    const newUser = {
-      ...body,
-      id: `${new Date().getTime()}`,
-    };
-    this.users.push(newUser);
-    return newUser;
-  }
-
-  update(id: string, changes: UpdateUserDto) {
-    const position = this.findOne(id);
-    const currentData = this.users[position];
-    const updatedUser = {
-      ...currentData,
-      ...changes,
-    };
-    this.users[position] = updatedUser;
-    return updatedUser;
-  }
-
-  delete(id: string) {
-    const position = this.findOne(id);
-    this.users.splice(position, 1);
-    return { message: 'User deleted' };
-  }
-
-  private findOne(id: string) {
-    const position = this.users.findIndex((user) => user.id === id);
-    if (position === -1) {
+  async getUserPosts(id: number) {
+    const user = await this.usersRepository.findOne({
+      where: { id },
+      relations: { posts: true },
+    });
+    if (!user) {
       throw new NotFoundException(`User with id ${id} not found`);
     }
-    return position;
+    return user.posts;
+  }
+  async getUserProfile(id: number) {
+    const user = await this.findOne(id);
+    return user.profile;
+  }
+
+  async create(body: CreateUserDto) {
+    try {
+      const newUser = this.usersRepository.create(body);
+      await this.usersRepository.save(newUser);
+      return this.findOne(newUser.id);
+    } catch {
+      throw new BadRequestException('Error creating user');
+    }
+  }
+
+  async update(id: number, changes: UpdateUserDto) {
+    try {
+      const user = await this.findOne(id);
+      const updatedUser = this.usersRepository.merge(user, changes);
+      await this.usersRepository.save(updatedUser);
+      return updatedUser;
+    } catch {
+      throw new BadRequestException('Error updating user');
+    }
+  }
+
+  async delete(id: number) {
+    try {
+      await this.usersRepository.delete(id);
+      return { message: 'User deleted' };
+    } catch {
+      throw new BadRequestException('Error deleting user');
+    }
+  }
+
+  private async findOne(id: number) {
+    const user = await this.usersRepository.findOne({
+      where: { id },
+      relations: { profile: true },
+    });
+    if (!user) {
+      throw new NotFoundException(`User with id ${id} not found`);
+    }
+    return user;
+  }
+
+  async getUserByEmail(email: string) {
+    const user = await this.usersRepository.findOne({
+      where: { email },
+    });
+    return user;
   }
 }
